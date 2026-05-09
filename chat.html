@@ -86,7 +86,8 @@ header h1{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text
     <h1>🤖 LM Studio Chat</h1>
     <div class="header-right">
       <div class="mode-switch">
-        <button class="mode-btn active" data-mode="lan" onclick="switchMode('lan')">局域网</button>
+        <button class="mode-btn" data-mode="proxy" onclick="switchMode('proxy')">代理</button>
+        <button class="mode-btn" data-mode="lan" onclick="switchMode('lan')">局域网</button>
         <button class="mode-btn" data-mode="tailscale" onclick="switchMode('tailscale')">Tailscale</button>
       </div>
       <button class="btn-icon" onclick="toggleSettings()" title="设置">⚙</button>
@@ -95,13 +96,14 @@ header h1{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text
   </header>
 
   <div class="status-bar" id="statusBar">
-    <span class="dot ok"></span>就绪 · 局域网模式
+    <span class="dot ok"></span>就绪 · 代理模式
   </div>
 
   <div class="chat-area" id="chatArea">
     <div class="empty-state" id="emptyState">
       <div class="icon">💬</div>
       <p>发送消息开始与本地大模型对话</p>
+      <p style="font-size:11px;opacity:.6;margin-top:4px">推荐使用「代理」模式，电脑运行 server.py 后访问</p>
     </div>
   </div>
 
@@ -141,18 +143,19 @@ header h1{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text
   <div class="field">
     <label>最大上下文轮数</label>
     <input id="cfgCtx" type="number" min="1" max="50" value="20">
-    </div>
+  </div>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
 
-let mode = localStorage.getItem('lm_mode') || 'lan';
+let mode = localStorage.getItem('lm_mode') || 'proxy';
 let messages = [];
 let isStreaming = false;
 let abortCtrl = null;
 
 function getBaseUrl() {
+  if (mode === 'proxy') return window.location.origin + '/v1';
   return mode === 'lan' ? $('cfgLan').value.replace(/\/+$/, '') : $('cfgTs').value.replace(/\/+$/, '');
 }
 
@@ -160,7 +163,8 @@ function switchMode(m) {
   mode = m;
   localStorage.setItem('lm_mode', m);
   document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === m));
-  updateStatus('就绪 · ' + (m === 'lan' ? '局域网' : 'Tailscale') + '模式', 'ok');
+  const labels = { proxy: '代理模式', lan: '局域网', tailscale: 'Tailscale' };
+  updateStatus('就绪 · ' + labels[m] + '模式', 'ok');
 }
 
 function toggleSettings() {
@@ -310,7 +314,7 @@ async function sendMessage() {
     if (err.name === 'AbortError') {
       fullText += '\n\n[已停止]';
     } else if (err.message.includes('Failed to fetch') || err.message.includes('NetworkError')) {
-      fullText = '❌ 网络错误\n\n可能原因:\n1. CORS 跨域被阻止 - 请通过本地 HTTP 服务器访问此页面\n2. LM Studio 服务未启动或地址错误\n3. 防火墙阻止了连接\n\n解决方案:\n• 电脑端运行: python -m http.server 8080\n• 然后访问: http://192.168.31.90:8080/chat.html\n• 或在 LM Studio 设置中确认「启用 CORS」已开启';
+      fullText = '❌ 网络错误\n\n可能原因:\n1. CORS 跨域被阻止 - 请通过本地 HTTP 服务器访问此页面\n2. LM Studio 服务未启动或地址错误\n3. 防火墙阻止了连接\n\n解决方案:\n• 电脑端运行: python3 server.py\n• 然后手机访问: http://192.168.31.90:8080\n• 或在 LM Studio 设置中确认「启用 CORS」已开启';
       updateStatus('CORS/网络错误', 'err');
     } else {
       fullText = '❌ 请求失败: ' + err.message;
@@ -322,7 +326,7 @@ async function sendMessage() {
   bubble.classList.remove('typing-cursor');
   messages.push({ role: 'assistant', content: fullText });
   setStreaming(false);
-  if (!isStreaming) updateStatus('就绪 · ' + (mode === 'lan' ? '局域网' : 'Tailscale') + '模式', 'ok');
+  if (!isStreaming) updateStatus('就绪 · ' + ({proxy:'代理模式',lan:'局域网',tailscale:'Tailscale'}[mode]) + '模式', 'ok');
   abortCtrl = null;
 }
 
@@ -333,7 +337,7 @@ function clearChat() {
   messages = [];
   $('chatArea').innerHTML = `<div class="empty-state" id="emptyState"><div class="icon">💬</div><p>发送消息开始与本地大模型对话</p></div>`;
   setStreaming(false);
-  updateStatus('就绪 · ' + (mode === 'lan' ? '局域网' : 'Tailscale') + '模式', 'ok');
+  updateStatus('就绪 · ' + ({proxy:'代理模式',lan:'局域网',tailscale:'Tailscale'}[mode]) + '模式', 'ok');
 }
 
 switchMode(mode);
